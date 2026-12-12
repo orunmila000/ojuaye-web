@@ -40,7 +40,7 @@
     <div id="err"><div id="errMsg"></div><button onclick="location.reload()">Try again</button></div>
   </div>
   <div id="rotate">Rotate your phone sideways to play</div>
-  <script src="Build/2bea9780f54bf60a5da82a92b5424f5b.loader.js"></script>
+  <script src="Build/3da8a2f934667c8077826e0bc0f333f2.loader.js"></script>
   <script>
     (function () {
       var canvas = document.getElementById("unity-canvas");
@@ -65,10 +65,12 @@
         var abs = function (u) { return new URL(u, window.location.href).href; };
         createUnityInstance(canvas, {
           arguments: [],
-          dataUrl: abs("Build/42abd576cd37430c43027f9a0e8b96b9.data.unityweb"),
-          frameworkUrl: abs("Build/3186ae29ead99dd965968235a064aa7e.framework.js.unityweb"),
-          codeUrl: abs("Build/86547711dfd2fa6785afff9881598d2e.wasm.unityweb"),
-          streamingAssetsUrl: "StreamingAssets",
+          dataUrl: abs("Build/665346cd629505285d025f6ba22a1b14.data"),
+          frameworkUrl: abs("Build/80e7d0c94852bbbb1093d6675002a017.framework.js"),
+          codeUrl: abs("Build/e16c3daa3106664f8741771f1ffe4867.wasm"),
+          streamingAssetsUrl: abs("StreamingAssets"),
+          // Plain (uncompressed) build files: no JS decompression fallback, no IndexedDB copy of an old build.
+          cacheControl: function () { return "no-store"; },
           companyName: "Westifakay Technologies",
           productName: "OJÚ AYÉ",
           productVersion: "0.1.0",
