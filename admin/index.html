@@ -25,6 +25,22 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 #toast.err{border-color:var(--red)}#toast.ok{border-color:var(--green)}
 .hidden{display:none!important}.mute{color:var(--mute);font-size:13px}.auth{max-width:440px;margin:40px auto}
 .check{display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--mute);font-size:13px}.check input{width:auto}
+.badge{display:inline-block;min-width:28px;text-align:center;padding:2px 10px;border-radius:99px;background:var(--gold);color:#1a1405;font-weight:700;font-size:13px;margin-left:6px}
+.pill.own{background:#4a3c14;color:#ffd97a}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.phead h2{margin:0}
+@media (max-width:720px){
+  main{padding:12px}header{padding:10px 12px}h1{font-size:15px}.card{padding:14px}
+  #playersTable thead{display:none}
+  #playersTable tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  #playersTable td{border:0;padding:2px 0}
+  #playersTable td:first-child{grid-column:1/-1}
+  #playersTable td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}
+  #playersTable td:last-child{grid-column:1/-1}
+  #playersTable td:last-child button{width:100%;padding:11px;font-size:15px}
+  .tabs button{flex:1 1 45%;padding:11px 8px}
+  .row>button{flex:1 1 100%;padding:11px}
+}
 </style>
 </head>
 <body>
@@ -49,8 +65,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <div class="tabs"><button data-tab="players" class="on">Players &amp; Balances</button><button data-tab="promos">Promo Codes</button><button data-tab="gifts">Gifts</button><button data-tab="audit">Audit Log</button></div>
 
   <div id="tab-players">
-    <div class="card"><div class="row"><div><label>Search name, username or player id</label><input id="q" placeholder="leave empty to list recent players"></div><button id="searchBtn">Search</button></div></div>
-    <div class="card"><table><thead><tr><th>Player</th><th>Ìyì</th><th>Ìràwọ̀</th><th>LV</th><th>Status</th><th></th></tr></thead><tbody id="players"></tbody></table></div>
+    <div class="card"><div class="row"><div><label>Filter by email, username, name or player id</label><input id="q" type="search" placeholder="leave empty to show every player" autocomplete="off"></div><button id="searchBtn">Search</button><button id="playersRefresh" class="grey">Refresh</button></div></div>
+    <div class="card"><div class="phead"><h2>All players<span id="playerCount" class="badge">…</span></h2><span id="playerNote" class="mute"></span></div>
+      <table id="playersTable"><thead><tr><th>Player</th><th>Ìyì</th><th>Ìràwọ̀</th><th>LV</th><th>Status</th><th></th></tr></thead><tbody id="players"><tr><td colspan="6" class="mute">Loading players…</td></tr></tbody></table>
+      <div class="row hidden" id="moreRow" style="margin-top:10px"><button id="moreBtn" class="grey">Load more</button></div></div>
     <div id="inspect" class="card hidden">
       <h2 id="inName"></h2><div id="inId" class="mono"></div>
       <p id="inBal"></p>
@@ -168,7 +186,7 @@ $('authBtn').onclick = async function(){
     await unlock();
     $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('signout').classList.remove('hidden');
     $('who').textContent = 'Owner · ' + S.email;
-    loadPlayers();
+    loadPlayers(false);
   } catch (e) { $('authMsg').textContent = e.message; }
 };
 $('signout').onclick = function(){ S.token=S.refresh=S.admin=''; S.sel=null; location.reload(); };
@@ -176,21 +194,38 @@ $('signout').onclick = function(){ S.token=S.refresh=S.admin=''; S.sel=null; loc
 document.querySelectorAll('.tabs button').forEach(function(b){ b.onclick = function(){
   document.querySelectorAll('.tabs button').forEach(function(x){ x.classList.toggle('on', x===b); });
   ['players','promos','gifts','audit'].forEach(function(t){ $('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab); });
-  if (b.dataset.tab==='promos') loadPromos(); if (b.dataset.tab==='audit') loadAudit();
+  if (b.dataset.tab==='players') loadPlayers(false); if (b.dataset.tab==='promos') loadPromos(); if (b.dataset.tab==='audit') loadAudit();
 }; });
 
-async function loadPlayers(){
-  try {
-    var r = check(await rpc('admin_list_players', { query: $('q').value.trim() }));
-    var rows = (r.players||[]).map(function(p,i){
-      var st = p.banned ? '<span class="pill bad">banned</span>' : p.muted ? '<span class="pill bad">muted</span>' : '<span class="pill ok">ok</span>';
-      return '<tr><td><b>'+esc(p.displayName)+'</b> <span class="mute">@'+esc(p.username)+'</span><div class="mono">'+esc(p.userId)+(p.email?' · '+esc(p.email):'')+'</div></td><td>'+iyi(p.iyi)+'</td><td>'+esc(p.irawo)+'</td><td>'+esc(p.level)+'</td><td>'+st+'</td><td><button class="small" data-i="'+i+'">Manage</button></td></tr>';
-    });
-    $('players').innerHTML = rows.join('') || '<tr><td colspan="6" class="mute">No players found.</td></tr>';
-    $('players').querySelectorAll('button[data-i]').forEach(function(b){ b.onclick=function(){ inspect(r.players[+b.dataset.i].userId); }; });
-  } catch (e) { toast(e.message, 'err'); }
+var PL = { list: [], total: 0, q: '', busy: false };
+function fmtDate(ms){ if (!ms) return ''; try { return new Date(ms).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}); } catch(e){ return ''; } }
+function renderPlayers(){
+  var rows = PL.list.map(function(p,i){
+    var st = (p.isOwner ? '<span class="pill own">owner</span> ' : '') + (p.banned ? '<span class="pill bad">banned</span>' : p.muted ? '<span class="pill bad">muted</span>' : '<span class="pill ok">ok</span>');
+    return '<tr><td><b>'+esc(p.displayName||p.username)+'</b> <span class="mute">@'+esc(p.username)+'</span><div class="mono">'+(p.email?esc(p.email)+' · ':'')+esc(p.userId)+(p.createdAt?' · joined '+esc(fmtDate(p.createdAt)):'')+'</div></td><td data-l="Ìyì">'+iyi(p.iyi)+'</td><td data-l="Ìràwọ̀">'+esc(p.irawo)+'</td><td data-l="Level">'+esc(p.level)+'</td><td data-l="Status">'+st+'</td><td><button class="small" data-i="'+i+'">Manage</button></td></tr>';
+  });
+  $('players').innerHTML = rows.join('') || '<tr><td colspan="6" class="mute">'+(PL.q?'No players match “'+esc(PL.q)+'”.':'No players registered yet.')+'</td></tr>';
+  $('players').querySelectorAll('button[data-i]').forEach(function(b){ b.onclick=function(){ inspect(PL.list[+b.dataset.i].userId); }; });
+  $('playerCount').textContent = PL.total;
+  $('playerNote').textContent = PL.q ? ('Showing ' + PL.list.length + ' of ' + PL.total + ' matching') : ('Showing ' + PL.list.length + ' of ' + PL.total + ' registered · newest first');
+  $('moreRow').classList.toggle('hidden', PL.list.length >= PL.total);
 }
-$('searchBtn').onclick = loadPlayers; $('q').onkeydown = function(e){ if (e.key==='Enter') loadPlayers(); };
+async function loadPlayers(more){
+  if (PL.busy) return; PL.busy = true;
+  if (!more) { PL.q = $('q').value.trim(); $('playerNote').textContent = 'Loading…'; }
+  try {
+    var r = check(await rpc('admin_list_players', { query: PL.q, limit: 100, offset: more ? PL.list.length : 0 }));
+    PL.list = more ? PL.list.concat(r.players||[]) : (r.players||[]);
+    PL.total = typeof r.total === 'number' ? r.total : PL.list.length;
+    renderPlayers();
+  } catch (e) { $('playerNote').textContent = ''; toast(e.message, 'err'); }
+  finally { PL.busy = false; }
+}
+$('searchBtn').onclick = function(){ loadPlayers(false); };
+$('playersRefresh').onclick = function(){ loadPlayers(false); };
+$('moreBtn').onclick = function(){ loadPlayers(true); };
+var qTimer = 0; $('q').oninput = function(){ clearTimeout(qTimer); qTimer = setTimeout(function(){ loadPlayers(false); }, 350); };
+$('q').onkeydown = function(e){ if (e.key==='Enter') { clearTimeout(qTimer); loadPlayers(false); } };
 
 async function inspect(userId){
   try {
