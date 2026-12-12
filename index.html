@@ -2,6 +2,9 @@
 <html lang="en-us">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -59,11 +62,12 @@
       if (typeof createUnityInstance !== "function") { fail("Could not download the game. Check your connection and tap Try again."); return; }
       {
         status.textContent = "Downloading the city…";
+        var abs = function (u) { return new URL(u, window.location.href).href; };
         createUnityInstance(canvas, {
           arguments: [],
-          dataUrl: "Build/42abd576cd37430c43027f9a0e8b96b9.data.unityweb",
-          frameworkUrl: "Build/3186ae29ead99dd965968235a064aa7e.framework.js.unityweb",
-          codeUrl: "Build/86547711dfd2fa6785afff9881598d2e.wasm.unityweb",
+          dataUrl: abs("Build/42abd576cd37430c43027f9a0e8b96b9.data.unityweb"),
+          frameworkUrl: abs("Build/3186ae29ead99dd965968235a064aa7e.framework.js.unityweb"),
+          codeUrl: abs("Build/86547711dfd2fa6785afff9881598d2e.wasm.unityweb"),
           streamingAssetsUrl: "StreamingAssets",
           companyName: "Westifakay Technologies",
           productName: "OJÚ AYÉ",
