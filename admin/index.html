@@ -78,6 +78,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
         <div><label>Reason (3–160 chars)</label><input id="gReason" placeholder="event prize"></div>
       </div>
       <div class="row" style="margin-top:10px"><button id="creditBtn">Credit +</button><button id="debitBtn" class="red">Debit −</button><button id="muteBtn" class="grey"></button><button id="banBtn" class="grey"></button></div>
+      <div class="row" id="levelRow" style="margin-top:10px">
+        <div><label>Set level (owner only)</label><select id="lvSel"><option value="1">Level 1 · 0 XP</option><option value="2">Level 2 · 100 XP</option><option value="3">Level 3 · 250 XP</option><option value="4">Level 4 · 450 XP</option><option value="5">Level 5 · 700 (Roleplay) XP</option><option value="6">Level 6 · 1,000 XP</option><option value="7">Level 7 · 1,350 XP</option><option value="8">Level 8 · 1,750 XP</option><option value="9">Level 9 · 2,200 XP</option><option value="10">Level 10 · 2,700 XP</option></select></div>
+        <div><label>Note (optional)</label><input id="lvNote" placeholder="tester promotion"></div>
+        <div style="align-self:flex-end"><button id="setLvBtn">Set Level</button></div>
+      </div>
       <h2 style="margin-top:18px">Recent wallet changes</h2><table><tbody id="ledger"></tbody></table>
     </div>
   </div>
@@ -162,7 +167,7 @@ async function unlock(){
   S.admin = r.token || ''; S.email = r.email || S.email;
 }
 
-var ERR = { bad_reason:'Add a reason (3–160 characters).', bad_amount:'Enter a whole, non-zero amount.', insufficient_funds:'That would take the balance below zero.', unknown_player:'No player with that id.', duplicate:'That code already exists.', bad_code:'Use 4–16 letters or numbers.', bad_uses:'Max uses must be 1–100000.', bad_expiry:'Expiry must be in the future.', bad_item:'Item id: 2–32 lowercase letters, numbers or _.', bad_currency:'Pick Ìyì or Ìràwọ̀.', unknown_code:'No such code.' };
+var ERR = { bad_level:'Pick a level from 1 to 10.', bad_reason:'Add a reason (3–160 characters).', bad_amount:'Enter a whole, non-zero amount.', insufficient_funds:'That would take the balance below zero.', unknown_player:'No player with that id.', duplicate:'That code already exists.', bad_code:'Use 4–16 letters or numbers.', bad_uses:'Max uses must be 1–100000.', bad_expiry:'Expiry must be in the future.', bad_item:'Item id: 2–32 lowercase letters, numbers or _.', bad_currency:'Pick Ìyì or Ìràwọ̀.', unknown_code:'No such code.' };
 function check(r){ if (!r || !r.ok) throw new Error(ERR[r && r.error] || (r && r.error) || 'That did not work.'); return r; }
 
 $('createToggle').onchange = function(){ var on=this.checked; $('createFields').classList.toggle('hidden',!on); $('authTitle').textContent = on ? 'Create owner account' : 'Owner sign in'; $('authBtn').textContent = on ? 'Create & sign in' : 'Sign in'; $('password').autocomplete = on ? 'new-password' : 'current-password'; };
@@ -237,6 +242,7 @@ async function inspect(userId){
     $('inBal').innerHTML = 'Ìyì <b>' + iyi(p.iyi) + '</b> &nbsp;·&nbsp; Ìràwọ̀ <b>' + esc(p.irawo) + '</b> &nbsp;·&nbsp; Level ' + esc(p.level);
     $('muteBtn').textContent = p.muted ? 'Unmute' : 'Mute';
     $('banBtn').textContent = p.banned ? 'Unban' : 'Ban';
+    $('lvSel').value = String(Math.max(1, Math.min(10, Number(p.level) || 1)));
     $('fUser').value = p.userId;
     $('ledger').innerHTML = (r.ledger||[]).map(function(l){ return '<tr><td class="mono">'+esc(l.at ? new Date(l.at*1000||l.at).toLocaleString() : '')+'</td><td>'+esc(JSON.stringify(l.changeset))+'</td><td class="mono">'+esc(JSON.stringify(l.metadata))+'</td></tr>'; }).join('') || '<tr><td class="mute">No wallet changes yet.</td></tr>';
     $('inspect').scrollIntoView({ behavior:'smooth' });
@@ -254,6 +260,17 @@ async function grant(sign){
   } catch (e) { toast(e.message, 'err'); }
 }
 $('creditBtn').onclick = function(){ grant(1); }; $('debitBtn').onclick = function(){ grant(-1); };
+async function setLevel(){
+  if (!S.sel) return;
+  var lv = Number($('lvSel').value);
+  if (!(lv >= 1 && lv <= 10)) { toast('Pick a level from 1 to 10.', 'err'); return; }
+  try {
+    var r = check(await rpc('admin_set_level', { targetUserId: S.sel.userId, level: lv, reason: $('lvNote').value.trim() }));
+    toast('Level set: ' + r.previousLevel + ' → ' + r.level + ' (' + r.xp + ' XP). Applies in-game on next sign-in/play.', 'ok');
+    $('lvNote').value = ''; inspect(S.sel.userId); loadPlayers();
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('setLvBtn').onclick = setLevel;
 async function moderate(muted, banned){
   try { check(await rpc('admin_moderate', { userId: S.sel.userId, muted: muted, banned: banned })); toast('Updated.', 'ok'); inspect(S.sel.userId); loadPlayers(); }
   catch (e) { toast(e.message, 'err'); }
