@@ -1,0 +1,11 @@
+name: keep-alive
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render Free so it never sleeps
+        run: curl -fsS --max-time 60 https://ojuaye-nakama.onrender.com/healthcheck

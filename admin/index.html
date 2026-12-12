@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OJÚ AYÉ Admin Console</title>
+<style>
+:root{--bg:#0b0e14;--panel:#141925;--line:#232b3b;--text:#e8ecf3;--mute:#8b95a8;--gold:#e6b94a;--teal:#2bb3a3;--red:#e0555b;--green:#43c27a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:#0f131c;position:sticky;top:0;z-index:2}
+h1{margin:0;font-size:18px;color:var(--gold);letter-spacing:.5px}h2{font-size:16px;margin:0 0 12px}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}
+input,select,button{font:inherit;border-radius:8px;border:1px solid var(--line);background:#0d111a;color:var(--text);padding:9px 11px;width:100%}
+button{cursor:pointer;background:var(--teal);border:0;color:#04110f;font-weight:600;width:auto}
+button.grey{background:#2a3346;color:var(--text)}button.red{background:var(--red);color:#fff}button.small{padding:5px 10px;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1 1 160px}.row>button{flex:0 0 auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}.tabs button{background:#1b2232;color:var(--mute)}.tabs button.on{background:var(--gold);color:#1a1405}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:500}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--mute);word-break:break-all}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:#22304a}.pill.bad{background:#4a2226;color:#ffb3b6}.pill.ok{background:#1d3a2a;color:#9fe3b9}
+#toast{position:fixed;right:16px;bottom:16px;max-width:420px;padding:12px 16px;border-radius:10px;background:#1b2232;border:1px solid var(--line);display:none;z-index:5}
+#toast.err{border-color:var(--red)}#toast.ok{border-color:var(--green)}
+.hidden{display:none!important}.mute{color:var(--mute);font-size:13px}.auth{max-width:440px;margin:40px auto}
+.check{display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--mute);font-size:13px}.check input{width:auto}
+</style>
+</head>
+<body>
+<header><h1>OJÚ AYÉ · Admin Console</h1><div class="row" style="flex:0 0 auto"><span id="who" class="mute"></span><button id="signout" class="grey small hidden">Sign out</button></div></header>
+<main>
+<section id="authView" class="card auth">
+  <h2 id="authTitle">Owner sign in</h2>
+  <p class="mute">Owner tools unlock only for emails the server lists in <code>OJUAYE_ADMIN_EMAILS</code>.</p>
+  <label>Server</label><input id="server" autocomplete="off">
+  <label>Email</label><input id="email" type="email" autocomplete="username">
+  <label>Password</label><input id="password" type="password" autocomplete="current-password">
+  <div id="createFields" class="hidden">
+    <label>Username (3–16, letters/numbers/_)</label><input id="username" autocomplete="off">
+    <label>Owner setup code (OJUAYE_ADMIN_PIN on Render)</label><input id="ownerCode" type="password" autocomplete="off">
+  </div>
+  <div class="check"><input type="checkbox" id="createToggle"><label for="createToggle" style="margin:0">First visit: create my owner account</label></div>
+  <div class="row" style="margin-top:14px"><button id="authBtn">Sign in</button></div>
+  <p id="authMsg" class="mute"></p>
+</section>
+
+<section id="appView" class="hidden">
+  <div class="tabs"><button data-tab="players" class="on">Players &amp; Balances</button><button data-tab="promos">Promo Codes</button><button data-tab="gifts">Gifts</button><button data-tab="audit">Audit Log</button></div>
+
+  <div id="tab-players">
+    <div class="card"><div class="row"><div><label>Search name, username or player id</label><input id="q" placeholder="leave empty to list recent players"></div><button id="searchBtn">Search</button></div></div>
+    <div class="card"><table><thead><tr><th>Player</th><th>Ìyì</th><th>Ìràwọ̀</th><th>LV</th><th>Status</th><th></th></tr></thead><tbody id="players"></tbody></table></div>
+    <div id="inspect" class="card hidden">
+      <h2 id="inName"></h2><div id="inId" class="mono"></div>
+      <p id="inBal"></p>
+      <div class="row">
+        <div><label>Currency</label><select id="gCur"><option value="iyi">Ìyì (ɨ)</option><option value="irawo">Ìràwọ̀</option></select></div>
+        <div><label>Amount (Ìyì in ɨ, e.g. 500 · Ìràwọ̀ whole)</label><input id="gAmt" type="number" step="1"></div>
+        <div><label>Reason (3–160 chars)</label><input id="gReason" placeholder="event prize"></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="creditBtn">Credit +</button><button id="debitBtn" class="red">Debit −</button><button id="muteBtn" class="grey"></button><button id="banBtn" class="grey"></button></div>
+      <h2 style="margin-top:18px">Recent wallet changes</h2><table><tbody id="ledger"></tbody></table>
+    </div>
+  </div>
+
+  <div id="tab-promos" class="hidden">
+    <div class="card"><h2>Create promo code</h2>
+      <div class="row">
+        <div><label>Code (4–16 letters/numbers)</label><input id="pCode"></div>
+        <div><label>Reward</label><select id="pKind"><option value="iyi">Ìyì (ɨ)</option><option value="irawo">Ìràwọ̀</option><option value="item">Item</option></select></div>
+        <div><label>Amount / item id</label><input id="pAmt"></div>
+        <div><label>Max uses</label><input id="pUses" type="number" value="100"></div>
+        <div><label>Expires (optional)</label><input id="pExp" type="datetime-local"></div>
+        <button id="promoCreate">Create</button>
+      </div></div>
+    <div class="card"><div class="row"><h2 style="flex:1">Promo codes</h2><button id="promoRefresh" class="grey small">Refresh</button></div>
+      <table><thead><tr><th>Code</th><th>Reward</th><th>Uses</th><th>Expires</th><th></th></tr></thead><tbody id="promos"></tbody></table></div>
+  </div>
+
+  <div id="tab-gifts" class="hidden">
+    <div class="card"><h2>Send a gift (player claims it in-game)</h2>
+      <div class="row">
+        <div><label>Player id</label><input id="fUser"></div>
+        <div><label>Reward</label><select id="fKind"><option value="iyi">Ìyì (ɨ)</option><option value="irawo">Ìràwọ̀</option><option value="item">Item</option></select></div>
+        <div><label>Amount / item id</label><input id="fAmt"></div>
+        <div><label>Note</label><input id="fNote" placeholder="Thanks for playing!"></div>
+        <button id="giftSend">Send</button>
+      </div></div>
+  </div>
+
+  <div id="tab-audit" class="hidden">
+    <div class="card"><div class="row"><h2 style="flex:1">Recent admin actions</h2><button id="auditRefresh" class="grey small">Refresh</button></div>
+      <table><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead><tbody id="audit"></tbody></table></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+<script>
+(function(){
+'use strict';
+// Nakama PUBLIC client key (socket.server_key). Not a secret: every game client ships it.
+var SERVER_KEY = 'ojuaye_live_58005fed83457cf6c6a0';
+var DEFAULT_SERVER = 'https://ojuaye-nakama.onrender.com';
+var $ = function(id){ return document.getElementById(id); };
+var S = { server: localStorage.getItem('ojuaye.admin.server') || DEFAULT_SERVER, token: '', refresh: '', admin: '', email: '', sel: null };
+$('server').value = S.server;
+var qs = new URLSearchParams(location.search); if (qs.get('server')) $('server').value = qs.get('server');
+
+function toast(msg, kind){ var t=$('toast'); t.textContent=msg; t.className=kind||''; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';}, 5000); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function iyi(minor){ return 'ɨ' + (Number(minor||0)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function base(){ return $('server').value.trim().replace(/\/+$/,''); }
+function key(){ return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+async function http(path, opts){
+  var res = await fetch(base() + path, opts);
+  var text = await res.text(); var body = {};
+  try { body = text ? JSON.parse(text) : {}; } catch(e) { body = { message: text }; }
+  if (!res.ok) { var err = new Error(body.message || body.error || ('HTTP ' + res.status)); err.status = res.status; throw err; }
+  return body;
+}
+function basic(){ return { 'Authorization': 'Basic ' + btoa(SERVER_KEY + ':'), 'Content-Type': 'application/json' }; }
+
+async function refreshSession(){
+  if (!S.refresh) throw new Error('Session expired. Sign in again.');
+  var s = await http('/v2/account/session/refresh', { method:'POST', headers: basic(), body: JSON.stringify({ token: S.refresh }) });
+  S.token = s.token; S.refresh = s.refresh_token || S.refresh;
+}
+async function rpc(id, payload, retried){
+  payload = payload || {}; payload.token = S.admin;
+  try {
+    var r = await http('/v2/rpc/' + encodeURIComponent(id), { method:'POST', headers: { 'Authorization':'Bearer ' + S.token, 'Content-Type':'application/json' }, body: JSON.stringify(JSON.stringify(payload)) });
+    return r.payload ? JSON.parse(r.payload) : {};
+  } catch (e) {
+    if (!retried && e.status === 401) { await refreshSession(); return rpc(id, payload, true); }
+    if (!retried && /Admin session expired/i.test(e.message)) { await unlock(); return rpc(id, payload, true); }
+    throw e;
+  }
+}
+async function unlock(){
+  var r = await rpc('admin_verify_session', {}, true);
+  if (!r.ok) throw new Error(r.error === 'not_admin' ? 'This account is not an owner (email not in OJUAYE_ADMIN_EMAILS).' : (r.error || 'Unlock failed'));
+  S.admin = r.token || ''; S.email = r.email || S.email;
+}
+
+var ERR = { bad_reason:'Add a reason (3–160 characters).', bad_amount:'Enter a whole, non-zero amount.', insufficient_funds:'That would take the balance below zero.', unknown_player:'No player with that id.', duplicate:'That code already exists.', bad_code:'Use 4–16 letters or numbers.', bad_uses:'Max uses must be 1–100000.', bad_expiry:'Expiry must be in the future.', bad_item:'Item id: 2–32 lowercase letters, numbers or _.', bad_currency:'Pick Ìyì or Ìràwọ̀.', unknown_code:'No such code.' };
+function check(r){ if (!r || !r.ok) throw new Error(ERR[r && r.error] || (r && r.error) || 'That did not work.'); return r; }
+
+$('createToggle').onchange = function(){ var on=this.checked; $('createFields').classList.toggle('hidden',!on); $('authTitle').textContent = on ? 'Create owner account' : 'Owner sign in'; $('authBtn').textContent = on ? 'Create & sign in' : 'Sign in'; $('password').autocomplete = on ? 'new-password' : 'current-password'; };
+
+$('authBtn').onclick = async function(){
+  var create = $('createToggle').checked, email = $('email').value.trim().toLowerCase(), pw = $('password').value;
+  if (!email || !pw) { $('authMsg').textContent = 'Enter email and password.'; return; }
+  localStorage.setItem('ojuaye.admin.server', base());
+  $('authMsg').textContent = 'Connecting… (a sleeping Render server can take about a minute to wake)';
+  try {
+    var qp = '?create=' + (create ? 'true' : 'false');
+    var body = { email: email, password: pw };
+    if (create) {
+      var u = $('username').value.trim(); if (!u) { $('authMsg').textContent = 'Choose a username.'; return; }
+      qp += '&username=' + encodeURIComponent(u);
+      if ($('ownerCode').value) body.vars = { owner_code: $('ownerCode').value };
+    }
+    var s = await http('/v2/account/authenticate/email' + qp, { method:'POST', headers: basic(), body: JSON.stringify(body) });
+    S.token = s.token; S.refresh = s.refresh_token || ''; S.email = email;
+    $('password').value = ''; $('ownerCode').value = '';
+    await unlock();
+    $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('signout').classList.remove('hidden');
+    $('who').textContent = 'Owner · ' + S.email;
+    loadPlayers();
+  } catch (e) { $('authMsg').textContent = e.message; }
+};
+$('signout').onclick = function(){ S.token=S.refresh=S.admin=''; S.sel=null; location.reload(); };
+
+document.querySelectorAll('.tabs button').forEach(function(b){ b.onclick = function(){
+  document.querySelectorAll('.tabs button').forEach(function(x){ x.classList.toggle('on', x===b); });
+  ['players','promos','gifts','audit'].forEach(function(t){ $('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab); });
+  if (b.dataset.tab==='promos') loadPromos(); if (b.dataset.tab==='audit') loadAudit();
+}; });
+
+async function loadPlayers(){
+  try {
+    var r = check(await rpc('admin_list_players', { query: $('q').value.trim() }));
+    var rows = (r.players||[]).map(function(p,i){
+      var st = p.banned ? '<span class="pill bad">banned</span>' : p.muted ? '<span class="pill bad">muted</span>' : '<span class="pill ok">ok</span>';
+      return '<tr><td><b>'+esc(p.displayName)+'</b> <span class="mute">@'+esc(p.username)+'</span><div class="mono">'+esc(p.userId)+(p.email?' · '+esc(p.email):'')+'</div></td><td>'+iyi(p.iyi)+'</td><td>'+esc(p.irawo)+'</td><td>'+esc(p.level)+'</td><td>'+st+'</td><td><button class="small" data-i="'+i+'">Manage</button></td></tr>';
+    });
+    $('players').innerHTML = rows.join('') || '<tr><td colspan="6" class="mute">No players found.</td></tr>';
+    $('players').querySelectorAll('button[data-i]').forEach(function(b){ b.onclick=function(){ inspect(r.players[+b.dataset.i].userId); }; });
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('searchBtn').onclick = loadPlayers; $('q').onkeydown = function(e){ if (e.key==='Enter') loadPlayers(); };
+
+async function inspect(userId){
+  try {
+    var r = check(await rpc('admin_inspect_player', { userId: userId }));
+    var p = r.player; S.sel = p;
+    $('inspect').classList.remove('hidden');
+    $('inName').textContent = p.displayName + '  (@' + p.username + ')';
+    $('inId').textContent = p.userId + (p.email ? ' · ' + p.email : '');
+    $('inBal').innerHTML = 'Ìyì <b>' + iyi(p.iyi) + '</b> &nbsp;·&nbsp; Ìràwọ̀ <b>' + esc(p.irawo) + '</b> &nbsp;·&nbsp; Level ' + esc(p.level);
+    $('muteBtn').textContent = p.muted ? 'Unmute' : 'Mute';
+    $('banBtn').textContent = p.banned ? 'Unban' : 'Ban';
+    $('fUser').value = p.userId;
+    $('ledger').innerHTML = (r.ledger||[]).map(function(l){ return '<tr><td class="mono">'+esc(l.at ? new Date(l.at*1000||l.at).toLocaleString() : '')+'</td><td>'+esc(JSON.stringify(l.changeset))+'</td><td class="mono">'+esc(JSON.stringify(l.metadata))+'</td></tr>'; }).join('') || '<tr><td class="mute">No wallet changes yet.</td></tr>';
+    $('inspect').scrollIntoView({ behavior:'smooth' });
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function grant(sign){
+  if (!S.sel) return;
+  var cur = $('gCur').value, n = Number($('gAmt').value);
+  if (!isFinite(n) || n <= 0) { toast('Enter a positive amount.', 'err'); return; }
+  var units = cur === 'iyi' ? Math.round(n * 100) : Math.round(n);
+  try {
+    var r = check(await rpc('admin_grant_currency', { userId: S.sel.userId, currency: cur, amount: sign * units, reason: $('gReason').value.trim(), key: key() }));
+    toast((sign>0?'Credited':'Debited') + '. New balance: ' + iyi(r.iyi) + ' · Ìràwọ̀ ' + r.irawo, 'ok');
+    $('gAmt').value = ''; inspect(S.sel.userId); loadPlayers();
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('creditBtn').onclick = function(){ grant(1); }; $('debitBtn').onclick = function(){ grant(-1); };
+async function moderate(muted, banned){
+  try { check(await rpc('admin_moderate', { userId: S.sel.userId, muted: muted, banned: banned })); toast('Updated.', 'ok'); inspect(S.sel.userId); loadPlayers(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+$('muteBtn').onclick = function(){ moderate(!S.sel.muted, S.sel.banned); };
+$('banBtn').onclick = function(){ if (S.sel.banned || confirm('Ban ' + S.sel.displayName + '?')) moderate(S.sel.muted, !S.sel.banned); };
+
+function reward(kind, raw){
+  if (kind === 'item') return { kind:'item', currency:'', amount:0, itemId: String(raw||'').trim() };
+  var n = Number(raw); return { kind:'currency', currency: kind, amount: kind==='iyi' ? Math.round(n*100) : Math.round(n), itemId:'' };
+}
+$('promoCreate').onclick = async function(){
+  var rw = reward($('pKind').value, $('pAmt').value);
+  var exp = $('pExp').value ? new Date($('pExp').value).getTime() : 0;
+  try { check(await rpc('admin_promo_create', { code: $('pCode').value, kind: rw.kind, currency: rw.currency, amount: rw.amount, itemId: rw.itemId, maxUses: Number($('pUses').value), expiresAt: exp })); toast('Promo code created.', 'ok'); $('pCode').value=''; loadPromos(); }
+  catch (e) { toast(e.message, 'err'); }
+};
+async function loadPromos(){
+  try {
+    var r = check(await rpc('admin_promo_list', {}));
+    $('promos').innerHTML = (r.promos||[]).map(function(p){
+      var rw = p.kind==='item' ? 'item ' + esc(p.itemId) : (p.currency==='iyi' ? iyi(p.amount) : esc(p.amount) + ' Ìràwọ̀');
+      return '<tr><td><b>'+esc(p.code)+'</b></td><td>'+rw+'</td><td>'+esc(p.uses)+' / '+esc(p.maxUses)+'</td><td>'+(p.expiresAt?esc(new Date(p.expiresAt).toLocaleString()):'never')+'</td><td>'+(p.disabled?'<span class="pill bad">off</span>':'<button class="small red" data-c="'+esc(p.code)+'">Deactivate</button>')+'</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="mute">No promo codes yet.</td></tr>';
+    $('promos').querySelectorAll('button[data-c]').forEach(function(b){ b.onclick = async function(){ try { check(await rpc('admin_promo_disable', { code: b.dataset.c })); toast('Deactivated.', 'ok'); loadPromos(); } catch (e) { toast(e.message, 'err'); } }; });
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('promoRefresh').onclick = loadPromos;
+$('giftSend').onclick = async function(){
+  var rw = reward($('fKind').value, $('fAmt').value);
+  try { check(await rpc('admin_gift_send', { userId: $('fUser').value.trim(), kind: rw.kind, currency: rw.currency, amount: rw.amount, itemId: rw.itemId, note: $('fNote').value })); toast('Gift sent. The player claims it in-game.', 'ok'); $('fAmt').value=''; }
+  catch (e) { toast(e.message, 'err'); }
+};
+async function loadAudit(){
+  try {
+    var r = check(await rpc('admin_audit_list', { limit: 100 }));
+    $('audit').innerHTML = (r.entries||[]).map(function(a){ return '<tr><td class="mono">'+esc(new Date(a.at).toLocaleString())+'</td><td>'+esc(a.action)+'</td><td class="mono">'+esc(a.targetId)+'</td><td>'+esc(a.detail)+'</td></tr>'; }).join('') || '<tr><td colspan="4" class="mute">No admin actions yet.</td></tr>';
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('auditRefresh').onclick = loadAudit;
+})();
+</script>
+</body>
+</html>
